@@ -126,10 +126,10 @@ const links = [
               <div class="meta">{w.meta.split(' · ').map((m) => <span>{m}</span>)}</div>
               <p>{w.desc}</p>
               {r && (
-                <p class="repo">
+                <p class="repo" data-repo={w.repo}>
                   <a href={w.href} target="_blank" rel="noopener"><Icon name="simple-icons:github" />{w.repo}</a>
                   {r.language && <span><span class="dot" style={`background:${langColor[r.language] ?? 'var(--text-muted)'}`} />{r.language}</span>}
-                  <span>★ {r.stars}</span>
+                  <span>★ <span data-stars>{r.stars}</span></span>
                   <span>updated <time datetime={r.pushed} data-relative>{r.pushed.slice(0, 10)}</time></span>
                 </p>
               )}
@@ -195,11 +195,26 @@ const links = [
 
   // Relative "updated" times, computed in the browser so they stay current between builds.
   const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-  for (const el of document.querySelectorAll<HTMLTimeElement>('time[data-relative]')) {
+  const relative = (el: HTMLTimeElement) => {
     const days = Math.round((Date.parse(el.dateTime) - Date.now()) / 86_400_000);
     el.textContent = Math.abs(days) < 30 ? rtf.format(days, 'day')
       : Math.abs(days) < 365 ? rtf.format(Math.round(days / 30), 'month')
       : rtf.format(Math.round(days / 365), 'year');
+  };
+  document.querySelectorAll<HTMLTimeElement>('time[data-relative]').forEach(relative);
+
+  // The footers hold build-time values; replace them with live ones from the GitHub API.
+  // A failed fetch (offline, rate limit) leaves the build-time values in place.
+  for (const p of document.querySelectorAll<HTMLElement>('.repo[data-repo]')) {
+    fetch(`https://api.github.com/repos/${p.dataset.repo}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((r) => {
+        const time = p.querySelector<HTMLTimeElement>('time[data-relative]')!;
+        time.dateTime = r.pushed_at;
+        relative(time);
+        p.querySelector('[data-stars]')!.textContent = String(r.stargazers_count);
+      })
+      .catch(() => {});
   }
 </script>
 
