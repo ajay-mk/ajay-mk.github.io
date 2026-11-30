@@ -6,7 +6,7 @@ import HoverCard from './HoverCard.astro';
 interface Props { items: Publication[]; previews?: boolean }
 const { items, previews = false } = Astro.props;
 
-// emphasize the owner's surname in author lists
+// underline the owner's name in author lists
 const lastName = site.name.split(' ').slice(-1)[0];
 ---
 
@@ -40,7 +40,7 @@ const lastName = site.name.split(' ').slice(-1)[0];
 </div>
 
 <style>
-  .me { color: var(--text-strong); font-weight: 500; }
+  .me { color: var(--text-strong); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
   .venue { font-style: italic; }
   .card-abstract { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 </style>
