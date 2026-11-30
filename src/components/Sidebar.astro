@@ -62,26 +62,40 @@ const links = [
   // away and the section row stays pinned to the top of the screen.
   const toc = document.querySelector<HTMLElement>('.sidebar.home .toc');
   const phone = matchMedia('(max-width: 900px)');
-  const pin = () => { if (sidebar && toc) sidebar.style.top = phone.matches ? `${-(toc.offsetTop - 12)}px` : ''; };
+  // Section links then scroll their target below the pinned row, not under it.
+  const pin = () => {
+    if (!sidebar || !toc) return;
+    sidebar.style.top = phone.matches ? `${-(toc.offsetTop - 12)}px` : '';
+    document.documentElement.style.scrollPaddingTop = phone.matches ? `${toc.offsetHeight + 36}px` : '';
+  };
   pin();
   addEventListener('resize', pin);
 
-  // Mark the first section (in page order) that's on screen, as Rail does.
-  const links = new Map([...document.querySelectorAll<HTMLAnchorElement>('.toc a')].map((a) => [a.dataset.id, a]));
-  const visible = new Set<string>();
-  const io = new IntersectionObserver((entries) => {
-    for (const e of entries) e.isIntersecting ? visible.add(e.target.id) : visible.delete(e.target.id);
-    const current = [...links.keys()].find((id) => visible.has(id!));
+  // Mark the current section: the last one whose top is within 120px of the top of the screen (where
+  // a clicked section lands, below any pinned row).
+  // At the top of the page that is the first section, and at the bottom the last, even when short.
+  const links = new Map([...document.querySelectorAll<HTMLAnchorElement>('.toc a')].map((a) => [a.dataset.id!, a]));
+  const targets = [...links.keys()].map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
+  let last: string | undefined;
+  const mark = () => {
+    const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+    const line = 120 + (sidebar?.classList.contains('home') && phone.matches ? toc!.offsetHeight : 0);
+    const passed = targets.filter((el) => el.getBoundingClientRect().top <= line);
+    const current = (atEnd ? targets.at(-1) : passed.at(-1) ?? targets[0])?.id;
+    if (current === last) return;
+    last = current;
     for (const [id, a] of links) a.toggleAttribute('aria-current', id === current);
     // On phones the row can overflow: keep the current link in view.
     if (toc && phone.matches && current) {
       const a = links.get(current)!;
       toc.scrollTo({ left: a.offsetLeft - toc.offsetLeft - (toc.clientWidth - a.offsetWidth) / 2, behavior: "smooth" });
     }
-  }, { rootMargin: '-35% 0px -55% 0px' });
-  for (const id of links.keys()) {
-    const el = document.getElementById(id!);
-    if (el) io.observe(el);
+  };
+  if (targets.length) {
+    let queued = false;
+    addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; mark(); }); } }, { passive: true });
+    addEventListener('resize', mark);
+    mark();
   }
 </script>
 
