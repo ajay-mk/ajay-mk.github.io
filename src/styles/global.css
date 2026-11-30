@@ -35,7 +35,8 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
-html { color-scheme: light; scroll-padding-top: 24px; font-size: 100%; }
+/* No rubber-band bounce at the ends of the page: it moves the sticky sidebar with it. */
+html { color-scheme: light; scroll-padding-top: 24px; font-size: 100%; overscroll-behavior-y: none; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 html[data-theme='dark'] { color-scheme: dark; }
 
