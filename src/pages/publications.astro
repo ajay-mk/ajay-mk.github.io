@@ -1,21 +1,80 @@
 ---
 import Base from '../layouts/Base.astro';
 import Sidebar from '../components/Sidebar.astro';
-import PublicationList from '../components/PublicationList.astro';
 import type { Publication } from '../lib/publications';
+import { site } from '../config';
 import pubs from '../data/publications.json';
-const items = pubs as Publication[];
+import { abstracts } from '../data/abstract-overrides';
+// A manual abstract replaces the fetched one where the fetched one is missing or short.
+const items = (pubs as Publication[]).map((p) => (p.doi && abstracts[p.doi] ? { ...p, abstract: abstracts[p.doi] } : p));
+// Papers grouped by year, newest first (publications.json is already in that order).
+const years = [...new Set(items.map((p) => p.year))].map((year) => ({ year, papers: items.filter((p) => p.year === year) }));
+// Underline the owner's name in author lists.
+const lastName = site.name.split(' ').slice(-1)[0];
+const href = (p: Publication) => p.url ?? (p.doi ? `https://doi.org/${p.doi}` : undefined);
 ---
 <Base title="Publications">
   <Sidebar slot="aside" />
   <section class="blk">
     <h1>Publications</h1>
-    {items.length === 0
-      ? <p class="empty">No publications loaded.</p>
-      : <div class="pubs"><PublicationList items={items} previews /></div>}
+    {items.length === 0 ? <p class="empty">No publications loaded.</p> : years.map(({ year, papers }) => (
+      <div class="year">
+        <span class="when">{year ?? '—'}</span>
+        <div class="papers">
+          {papers.map((p) => (
+            <article>
+              <div class="body">
+                <h3>{href(p) ? <a href={href(p)} target="_blank" rel="noopener">{p.title}</a> : p.title}</h3>
+                {p.venue && <p class="venue"><i>{p.venue}</i></p>}
+                <p class="authors">{p.authors.map((a, i) => <>{i > 0 ? ', ' : ''}{a.includes(lastName) ? <u>{a}</u> : a}</>)}</p>
+                {p.abstract && (
+                  <details>
+                    <summary>Abstract</summary>
+                    <p>{p.abstract}</p>
+                  </details>
+                )}
+              </div>
+              {href(p) && (
+                <div class="links">
+                  <a href={href(p)} target="_blank" rel="noopener">Article ↗</a>
+                  {p.doi && <span>{p.doi}</span>}
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      </div>
+    ))}
   </section>
 </Base>
 
 <style>
   .empty { grid-column: 1 / -1; }
+  /* One row per year: the year once on the left, its papers on the right. */
+  .year { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; padding: 24px 0; border-top: 1px solid var(--border); }
+  h1 + .year { border-top: 0; padding-top: 0; }
+  .year > .when { grid-column: 1 / 3; font-size: var(--fs-xl); line-height: 1.3; }
+  .papers { grid-column: 3 / -1; }
+  /* Each paper: details on the left, the article link and DOI on the right. */
+  article { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 32px; }
+  article + article { margin-top: 22px; }
+  .links { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding-top: 2px; font-size: var(--fs-label); }
+  .links a { color: var(--accent); font-weight: 600; }
+  .links span { color: var(--text-muted); font-family: var(--font-mono); font-size: var(--fs-xs); }
+  h3 { font-size: var(--fs-lg); line-height: 1.3; }
+  .venue, .authors { color: var(--text-muted); font-size: var(--fs-label); }
+  .venue { margin-top: 2px; }
+  .authors { margin-top: 6px; }
+  .authors u { color: var(--text-strong); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  details { margin-top: 8px; font-size: var(--fs-label); }
+  summary { cursor: pointer; width: fit-content; color: var(--text-muted); font-weight: 500; }
+  summary:hover { color: var(--accent); }
+  details p { margin-top: 6px; }
+  @media (max-width: 900px) {
+    .year { grid-template-columns: 1fr; row-gap: 12px; }
+    .year > .when, .papers { grid-column: 1; }
+    /* Phones: links go under the paper, left-aligned. */
+    article { grid-template-columns: 1fr; }
+    .links { flex-direction: row; align-items: baseline; gap: 14px; }
+  }
 </style>

@@ -16,7 +16,7 @@ import type { Publication } from '../lib/publications';
 import pubsData from '../data/publications.json';
 
 const recent = (pubsData as Publication[]).slice(0, 3);
-// Underline the owner's name in author lists, as PublicationList does.
+// Underline the owner's name in author lists, as the Publications page does.
 const lastName = site.name.split(' ').slice(-1)[0];
 // Figures for the publication cards, keyed by DOI. A TOC image in publication-cards.ts takes precedence.
 const paperFigs: Record<string, { art: any; label: string }> = {
@@ -99,10 +99,6 @@ const sections = [
       which derives a method's equations symbolically and then drives their numerical evaluation, and <code>MPQC</code>,
       which runs coupled cluster across distributed-memory clusters.
     </p>
-    <p>
-      Before Virginia Tech, I earned an integrated BS-MS at <a href="https://www.iisertvm.ac.in" target="_blank" rel="noopener">IISER
-      Thiruvananthapuram</a>, where I developed empirical interaction potentials for layered materials.
-    </p>
   </section>
 
   <section class="blk" id="projects">
@@ -166,13 +162,15 @@ const sections = [
 </Base>
 
 <script>
-  // Figures animate when a project first scrolls into view, and again on hover.
+  // Figures animate when the figure itself first scrolls into view, and again on hover over its row.
+  // Watching the figure, not the row, matters on phones, where the figure sits below a long description.
   const play = (el: HTMLElement) => { el.classList.remove('play'); void el.offsetWidth; el.classList.add('play'); };
   const io = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting) { play(e.target as HTMLElement); io.unobserve(e.target); }
+    for (const e of entries) if (e.isIntersecting) { play(e.target.closest<HTMLElement>('.proj')!); io.unobserve(e.target); }
   }, { threshold: 0.6 });
   for (const el of document.querySelectorAll<HTMLElement>('.proj')) {
-    io.observe(el);
+    const fig = el.querySelector('.fig');
+    if (fig) io.observe(fig);
     el.addEventListener('pointerenter', () => play(el));
   }
 
@@ -202,7 +200,7 @@ const sections = [
 </script>
 
 <style>
-  #about p { grid-column: span 4; }
+  #about p { grid-column: span 6; }
   #about a { text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
 
   .proj { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; padding: 26px 0; border-top: 1px solid var(--border); }
