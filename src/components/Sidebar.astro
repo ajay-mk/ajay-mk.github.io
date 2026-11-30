@@ -22,7 +22,7 @@ const links = [
   { label: 'LinkedIn', href: site.socials.linkedin, icon: 'simple-icons:linkedin' },
 ];
 ---
-<aside class="sidebar">
+<aside class:list={['sidebar', { home }]}>
   <img src="/avatar.jpg" alt={site.name} />
   <div class="who">
     <Name class="name">{home ? site.name : <a href="/">{site.name}</a>}</Name>
@@ -40,14 +40,32 @@ const links = [
     </nav>
   )}
   <div class="bottom">
-    <nav class="site" aria-label="Site">
+    <nav class="site" id="site-nav" aria-label="Site">
       {items.map((i) => <a href={i.href} aria-current={pathname.startsWith(i.href) && i.href !== '/' ? 'page' : undefined}>{i.label}</a>)}
     </nav>
     <ThemeToggle />
+    <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="site-nav">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path class="bars" d="M4 7h16M4 12h16M4 17h16" /><path class="cross" d="M6 6l12 12M18 6 6 18" /></svg>
+    </button>
   </div>
 </aside>
 
 <script>
+  // Phones: the menu button shows and hides the site links.
+  const sidebar = document.querySelector<HTMLElement>('.sidebar');
+  const menu = document.querySelector<HTMLButtonElement>('.sidebar .menu');
+  const setOpen = (open: boolean) => { sidebar?.classList.toggle('open', open); menu?.setAttribute('aria-expanded', String(open)); };
+  menu?.addEventListener('click', () => setOpen(!sidebar?.classList.contains('open')));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+
+  // Home page on phones: the header is sticky with a negative top, so the photo and name scroll
+  // away and the section row stays pinned to the top of the screen.
+  const toc = document.querySelector<HTMLElement>('.sidebar.home .toc');
+  const phone = matchMedia('(max-width: 900px)');
+  const pin = () => { if (sidebar && toc) sidebar.style.top = phone.matches ? `${-(toc.offsetTop - 12)}px` : ''; };
+  pin();
+  addEventListener('resize', pin);
+
   // Mark the first section (in page order) that's on screen, as Rail does.
   const links = new Map([...document.querySelectorAll<HTMLAnchorElement>('.toc a')].map((a) => [a.dataset.id, a]));
   const visible = new Set<string>();
@@ -55,6 +73,11 @@ const links = [
     for (const e of entries) e.isIntersecting ? visible.add(e.target.id) : visible.delete(e.target.id);
     const current = [...links.keys()].find((id) => visible.has(id!));
     for (const [id, a] of links) a.toggleAttribute('aria-current', id === current);
+    // On phones the row can overflow: keep the current link in view.
+    if (toc && phone.matches && current) {
+      const a = links.get(current)!;
+      toc.scrollTo({ left: a.offsetLeft - toc.offsetLeft - (toc.clientWidth - a.offsetWidth) / 2, behavior: "smooth" });
+    }
   }, { rootMargin: '-35% 0px -55% 0px' });
   for (const id of links.keys()) {
     const el = document.getElementById(id!);
@@ -83,27 +106,47 @@ const links = [
   .bottom { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
   .site { display: flex; gap: 18px; font-size: var(--fs-label); font-weight: 500; }
   .site a[aria-current] { color: var(--accent); }
+  .menu {
+    display: none; place-items: center; width: 32px; height: 32px; cursor: pointer;
+    background: none; border: 1px solid var(--border); color: var(--text-muted); border-radius: 8px;
+  }
+  .menu:hover { color: var(--accent); border-color: var(--accent); }
+  .menu svg { width: 16px; height: 16px; grid-area: 1 / 1; }
+  .menu .cross, .open .menu .bars { display: none; }
+  .open .menu .cross { display: block; }
   @media (prefers-reduced-motion: reduce) { .toc a::before { transition: none; } }
 
-  /* Phones and narrow tablets: a header above the content. Photo, name and the theme
-     toggle on top; icons and site links below. */
+  /* Phones and narrow tablets: a header above the content. Photo, name, the theme toggle and a
+     menu button on one row; the menu opens the site links below. The social icons are left to the footer,
+     and the section index shows only on the home page. */
   @media (max-width: 900px) {
     .sidebar {
       position: static; height: auto; overflow: visible;
-      display: grid; grid-template-columns: 72px minmax(0, 1fr) 32px; gap: 16px; align-items: center; padding: 24px 20px;
+      display: grid; grid-template-columns: 72px minmax(0, 1fr) 32px 32px; gap: 16px 8px; align-items: center; padding: 24px 20px;
       border-right: 0; border-bottom: 1px solid var(--border);
     }
     img { width: 72px; height: 72px; }
+    .who { margin-left: 8px; }
     .name { font-size: 1.375rem; }
-    .toc { display: none; }
+    .icons, .toc { display: none; }
+    /* Home page: the section index stays visible as a row under the name; the menu holds the site links. */
+    .home .toc {
+      display: flex; grid-column: 1 / -1; grid-row: 2; flex-direction: row; gap: 20px;
+      overflow-x: auto; white-space: nowrap; padding-top: 4px; border-top: 0; scrollbar-width: none;
+    }
+    /* The current section is marked by colour alone. */
+    .home .toc a { padding: 4px 0; transition: color 0.2s; }
+    /* Centred; auto margins (not justify-content) keep the first link reachable if the row overflows. */
+    .home .toc a:first-child { margin-left: auto; }
+    .home .toc a:last-child { margin-right: auto; }
+    .home { position: sticky; z-index: 10; padding-bottom: 14px; }
+    .home .toc a::before { display: none; }
+    .home .toc a[aria-current] { color: var(--accent); }
     .bottom { display: contents; }
-    /* Icons and site links share the second row: icons at the start, links at the end. */
-    .icons, .site { grid-column: 1 / -1; grid-row: 2; }
-    .site { justify-self: end; }
-  }
-  /* Small phones: the links get their own row so they don't run into the icons. */
-  @media (max-width: 370px) {
-    .site { grid-row: 3; justify-self: start; }
-    .bottom :global(#theme-toggle) { grid-column: 3; grid-row: 1; justify-self: end; align-self: start; }
+    .bottom :global(#theme-toggle) { grid-column: 3; grid-row: 1; align-self: start; }
+    .menu { display: inline-grid; grid-column: 4; grid-row: 1; align-self: start; }
+    .site { display: none; grid-column: 1 / -1; grid-row: 3; flex-direction: column; gap: 0; font-size: var(--fs-base); }
+    .open .site { display: flex; }
+    .site a { padding: 10px 0; border-top: 1px solid var(--border); }
   }
 </style>
