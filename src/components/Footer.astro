@@ -27,7 +27,10 @@ const links = [
 </footer>
 
 <style>
-  footer { border-top: 1px solid var(--border); padding: 28px 0; display: flex; align-items: center; gap: 18px; }
+  /* Rows are 32px tall with 40px below, the same as the sidebar's bottom row, so the two line up
+     when the page is scrolled to the end. */
+  footer { border-top: 1px solid var(--border); padding: 24px 0 40px; display: flex; align-items: center; gap: 18px; }
+  footer > * { min-height: 32px; display: flex; align-items: center; }
   ul { list-style: none; display: flex; gap: 18px; }
   ul a { color: var(--text-muted); display: inline-flex; }
   ul a:hover { color: var(--accent); }
