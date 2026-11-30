@@ -60,7 +60,8 @@ h1, h2, h3 { color: var(--text-strong); line-height: 1.25; }
 
 /* Every page: a sticky sidebar, then the content column. Text is 17px throughout. */
 .shell { display: grid; grid-template-columns: 300px minmax(0, 1fr); }
-.shell .column { max-width: 1140px; padding: 0 56px; }
+/* The content column fills wide screens up to 1480px, then centres in the space beside the sidebar. */
+.shell .column { width: 100%; max-width: calc(1480px + 112px); margin: 0 auto; padding: 0 56px; }
 .shell main { padding: 8px 0 32px; font-size: 1.0625rem; }
 @media (max-width: 900px) {
   .shell { grid-template-columns: 1fr; }
