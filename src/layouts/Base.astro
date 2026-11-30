@@ -1,8 +1,9 @@
 ---
 import '../styles/global.css';
-import Nav from '../components/Nav.astro';
+import Sidebar from '../components/Sidebar.astro';
 import Footer from '../components/Footer.astro';
 import { site } from '../config';
+// Pages can fill the `aside` slot with their own Sidebar, e.g. to pass a section index.
 interface Props { title?: string; description?: string; noindex?: boolean; }
 const { title, description = site.bio, noindex = false } = Astro.props;
 const fullTitle = title ? `${title} · ${site.name}` : site.name;
@@ -47,7 +48,7 @@ const person = Astro.url.pathname === '/' && {
     <link rel="alternate" type="application/rss+xml" title={site.name} href="/rss.xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&family=STIX+Two+Text:ital@0;1&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&family=STIX+Two+Text:ital@0;1&display=swap" />
     <script is:inline>
       const stored = localStorage.getItem('theme');
       const theme = stored === 'light' || stored === 'dark' ? stored
@@ -56,10 +57,9 @@ const person = Astro.url.pathname === '/' && {
     </script>
   </head>
   <body>
-    <div class="container">
-      <Nav />
-      <main><slot /></main>
-      <Footer />
+    <div class="shell">
+      {Astro.slots.has('aside') ? <slot name="aside" /> : <Sidebar />}
+      <div class="column"><main><slot /></main><Footer /></div>
     </div>
   </body>
 </html>

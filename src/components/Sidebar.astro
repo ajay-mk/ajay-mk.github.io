@@ -1,0 +1,109 @@
+---
+// Page sidebar: photo, name, social icons, a section index, and the site links.
+// Sticky on wide screens. On phones it becomes a header and drops the section index.
+import { Icon } from 'astro-icon/components';
+import ThemeToggle from './ThemeToggle.astro';
+import { getCollection } from 'astro:content';
+import { site, nav } from '../config';
+interface Props { sections?: { id: string; label: string }[] }
+const { sections = [] } = Astro.props;
+const { pathname } = Astro.url;
+const home = pathname === '/';
+// The name is the page heading only on the home page.
+const Name = home ? 'h1' : 'p';
+// Blog shows only once a published post exists.
+const hasPosts = (await getCollection('blog', ({ data }) => !data.draft)).length > 0;
+const items = [...(home ? [] : [{ href: '/', label: 'Home' }]), ...nav, ...(hasPosts ? [{ href: '/blog', label: 'Blog' }] : [])];
+
+const links = [
+  { label: 'GitHub', href: site.socials.github, icon: 'simple-icons:github' },
+  { label: 'Google Scholar', href: site.socials.scholar, icon: 'simple-icons:googlescholar' },
+  { label: 'ORCID', href: site.socials.orcid, icon: 'simple-icons:orcid' },
+  { label: 'LinkedIn', href: site.socials.linkedin, icon: 'simple-icons:linkedin' },
+];
+---
+<aside class="sidebar">
+  <img src="/avatar.jpg" alt={site.name} />
+  <div class="who">
+    <Name class="name">{home ? site.name : <a href="/">{site.name}</a>}</Name>
+    <p class="role">{site.role}</p>
+  </div>
+  <nav class="icons" aria-label="Elsewhere">
+    <a href={`mailto:${site.email}`} aria-label="Email" title="Email">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m2 7 10 6 10-6" /></svg>
+    </a>
+    {links.map((l) => <a href={l.href} aria-label={l.label} title={l.label}><Icon name={l.icon} /></a>)}
+  </nav>
+  {sections.length > 0 && (
+    <nav class="toc" aria-label="Sections">
+      {sections.map((s) => <a href={`#${s.id}`} data-id={s.id}>{s.label}</a>)}
+    </nav>
+  )}
+  <div class="bottom">
+    <nav class="site" aria-label="Site">
+      {items.map((i) => <a href={i.href} aria-current={pathname.startsWith(i.href) && i.href !== '/' ? 'page' : undefined}>{i.label}</a>)}
+    </nav>
+    <ThemeToggle />
+  </div>
+</aside>
+
+<script>
+  // Mark the first section (in page order) that's on screen, as Rail does.
+  const links = new Map([...document.querySelectorAll<HTMLAnchorElement>('.toc a')].map((a) => [a.dataset.id, a]));
+  const visible = new Set<string>();
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) e.isIntersecting ? visible.add(e.target.id) : visible.delete(e.target.id);
+    const current = [...links.keys()].find((id) => visible.has(id!));
+    for (const [id, a] of links) a.toggleAttribute('aria-current', id === current);
+  }, { rootMargin: '-35% 0px -55% 0px' });
+  for (const id of links.keys()) {
+    const el = document.getElementById(id!);
+    if (el) io.observe(el);
+  }
+</script>
+
+<style>
+  .sidebar {
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 20px; padding: 40px 32px;
+    background: var(--surface); border-right: 1px solid var(--border);
+  }
+  img { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); }
+  .name { color: var(--text-strong); font-family: var(--font-display); font-size: var(--fs-name); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+  .role { color: var(--text-muted); font-size: var(--fs-sm); margin-top: 4px; }
+  .icons { display: flex; gap: 16px; }
+  .icons a { display: inline-flex; }
+  .icons svg { width: 20px; height: 20px; }
+  .toc { display: flex; flex-direction: column; border-top: 1px solid var(--border); padding-top: 14px; }
+  .toc a { display: flex; align-items: center; gap: 12px; padding: 6px 0; font-size: var(--fs-sm); color: var(--text-muted); }
+  .toc a::before { content: ''; width: 14px; height: 1.5px; background: currentColor; transition: width 0.2s, background 0.2s; }
+  .toc a:hover, .toc a[aria-current] { color: var(--text-strong); }
+  .toc a[aria-current] { font-weight: 500; }
+  .toc a[aria-current]::before { width: 26px; background: var(--accent); }
+  .bottom { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+  .site { display: flex; gap: 18px; font-size: var(--fs-label); font-weight: 500; }
+  .site a[aria-current] { color: var(--accent); }
+  @media (prefers-reduced-motion: reduce) { .toc a::before { transition: none; } }
+
+  /* Phones and narrow tablets: a header above the content. Photo, name and the theme
+     toggle on top; icons and site links below. */
+  @media (max-width: 900px) {
+    .sidebar {
+      position: static; height: auto; overflow: visible;
+      display: grid; grid-template-columns: 72px minmax(0, 1fr) 32px; gap: 16px; align-items: center; padding: 24px 20px;
+      border-right: 0; border-bottom: 1px solid var(--border);
+    }
+    img { width: 72px; height: 72px; }
+    .name { font-size: 1.375rem; }
+    .toc { display: none; }
+    .bottom { display: contents; }
+    /* Icons and site links share the second row: icons at the start, links at the end. */
+    .icons, .site { grid-column: 1 / -1; grid-row: 2; }
+    .site { justify-self: end; }
+  }
+  /* Small phones: the links get their own row so they don't run into the icons. */
+  @media (max-width: 370px) {
+    .site { grid-row: 3; justify-self: start; }
+    .bottom :global(#theme-toggle) { grid-column: 3; grid-row: 1; justify-self: end; align-self: start; }
+  }
+</style>

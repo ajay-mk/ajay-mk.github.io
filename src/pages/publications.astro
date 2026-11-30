@@ -1,20 +1,21 @@
 ---
 import Base from '../layouts/Base.astro';
+import Sidebar from '../components/Sidebar.astro';
 import PublicationList from '../components/PublicationList.astro';
 import type { Publication } from '../lib/publications';
 import pubs from '../data/publications.json';
 const items = pubs as Publication[];
 ---
 <Base title="Publications">
-  <h1>Publications</h1>
-  <section class="section">
-    <h2>Journal articles</h2>
+  <Sidebar slot="aside" />
+  <section class="blk">
+    <h1>Publications</h1>
     {items.length === 0
-      ? <p>No publications loaded.</p>
-      : <PublicationList items={items} />}
+      ? <p class="empty">No publications loaded.</p>
+      : <div class="pubs"><PublicationList items={items} previews /></div>}
   </section>
 </Base>
 
 <style>
-  h1 { font-size: var(--fs-title); font-weight: 700; padding: 16px 0 8px; }
+  .empty { grid-column: 1 / -1; }
 </style>

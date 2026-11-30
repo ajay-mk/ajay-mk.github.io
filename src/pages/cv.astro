@@ -1,44 +1,63 @@
 ---
 import Base from '../layouts/Base.astro';
-import CvEntries from '../components/CvEntries.astro';
-import Skills from '../components/Skills.astro';
-import Rail from '../components/Rail.astro';
+import Sidebar from '../components/Sidebar.astro';
 import { getCollection } from 'astro:content';
 
 const cv = await getCollection('cv');
 const get = (id: string) => cv.find((e) => e.id === id)?.data;
-const order = ['education', 'experience', 'talks', 'posters', 'teaching', 'awards'];
+// Teaching is left to the PDF.
+// Skills renders as columns, not dated rows.
+const order = ['education', 'experience', 'skills', 'talks', 'posters', 'awards'];
 const label = (s: string) => s[0].toUpperCase() + s.slice(1);
-const skills = get('skills');
-const railSections = [...order, 'skills']
+const sections = order
   .filter((id) => get(id))
   .map((id) => ({ id, label: label(get(id)!.section) }));
 ---
 <Base title="CV">
-  <div class="head">
+  <Sidebar slot="aside" sections={sections} />
+
+  <div class="blk top">
     <h1>Curriculum vitae</h1>
-    <a class="pdf" href="/cv/Ajay_CV.pdf">Download PDF ↗</a>
+    <p class="more"><a href="/cv/Ajay_CV.pdf">PDF ↗</a></p>
   </div>
 
   {order.map((id) => get(id) && (
-    <section class="section" id={id}>
+    <section class="blk" id={id}>
       <h2>{label(get(id)!.section)}</h2>
-      <CvEntries items={get(id)!.items} full />
+      {id === 'skills' ? (
+        <div class="cols four">
+          {get(id)!.items.map((it) => (
+            <div><h3>{it.role}</h3><ul>{it.details?.map((d) => <li>{d}</li>)}</ul></div>
+          ))}
+        </div>
+      ) : (
+        <div class="rows">
+          {get(id)!.items.map((it) => {
+            // A single detail (e.g. a degree's field) reads as a subtitle, not a bullet list.
+            const subtitle = it.details?.length === 1 ? it.details[0] : undefined;
+            return (
+              <div class="row">
+                <span class="when">{it.when}</span>
+                <div class="body">
+                  <h3 set:html={it.role} />
+                  {subtitle && <p class="field" set:html={subtitle} />}
+                  {it.org && <p class="sub" set:html={it.org} />}
+                  {it.advisor && <p class="sub">Advisor: {it.advisor}</p>}
+                  {!subtitle && it.details && <ul>{it.details.map((d) => <li set:html={d} />)}</ul>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </section>
   ))}
-
-  {skills && (
-    <section class="section" id="skills">
-      <h2>Skills</h2>
-      <Skills items={skills.items} />
-    </section>
-  )}
-
-  <Rail sections={railSections} />
 </Base>
 
 <style>
-  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 16px 0 8px; }
-  h1 { font-size: var(--fs-title); font-weight: 700; }
-  .pdf { font-weight: 500; white-space: nowrap; }
+  /* Heading and PDF link on one line, the link at the right edge. */
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  .top > h1 { margin-bottom: 0; }
+  .top .more { padding-top: 0; }
+  .field { font-size: var(--fs-sm); margin-top: 2px; }
 </style>
