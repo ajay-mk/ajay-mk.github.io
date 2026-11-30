@@ -162,13 +162,15 @@ const sections = [
 </Base>
 
 <script>
-  // Figures animate when a project first scrolls into view, and again on hover.
+  // Figures animate when the figure itself first scrolls into view, and again on hover over its row.
+  // Watching the figure, not the row, matters on phones, where the figure sits below a long description.
   const play = (el: HTMLElement) => { el.classList.remove('play'); void el.offsetWidth; el.classList.add('play'); };
   const io = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting) { play(e.target as HTMLElement); io.unobserve(e.target); }
+    for (const e of entries) if (e.isIntersecting) { play(e.target.closest<HTMLElement>('.proj')!); io.unobserve(e.target); }
   }, { threshold: 0.6 });
   for (const el of document.querySelectorAll<HTMLElement>('.proj')) {
-    io.observe(el);
+    const fig = el.querySelector('.fig');
+    if (fig) io.observe(fig);
     el.addEventListener('pointerenter', () => play(el));
   }
 
