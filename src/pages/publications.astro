@@ -18,4 +18,6 @@ const items = pubs as Publication[];
 
 <style>
   .empty { grid-column: 1 / -1; }
+  /* No rule between the page title and the first paper. */
+  .pubs :global(.entry:first-child) { border-top: 0; padding-top: 0; }
 </style>
