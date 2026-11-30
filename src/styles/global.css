@@ -103,32 +103,23 @@ h1, h2, h3 { color: var(--text-strong); line-height: 1.25; }
 
 /* Dated rows: the date on the left, the entry across the rest. */
 .rows { grid-column: 1 / -1; }
-.rows > .row, .pubs .entry { display: grid; grid-template-columns: repeat(12, 1fr); column-gap: 24px; padding: 18px 0; border-top: 1px solid var(--border); }
+.rows > .row { display: grid; grid-template-columns: repeat(12, 1fr); column-gap: 24px; padding: 18px 0; border-top: 1px solid var(--border); }
 .row > .when { grid-column: 1 / 3; }
 .row > .body { grid-column: 3 / 11; }
 .row h3 { font-size: 1.3125rem; }
 .row ul { margin: 8px 0 0 18px; font-size: var(--fs-base); }
 
-/* Publication rows: year, then title and authors, then venue. */
-.pubs { grid-column: 1 / -1; }
-.pubs .head { display: contents; }
-.pubs .when { grid-column: 1 / 2; grid-row: 1; font-size: var(--fs-base); }
-.pubs .hc { grid-column: 2 / 9; grid-row: 1; }
-.pubs .sub { grid-column: 2 / 9; font-size: var(--fs-label); }
-.pubs .venue { grid-column: 9 / 13; grid-row: 1 / span 2; margin-top: 0; font-size: var(--fs-sm); }
 
 @media (max-width: 1200px) {
-  .row > .body, .pubs :is(.hc, .sub) { grid-column: 3 / -1; }
-  .pubs .when { grid-column: 1 / 3; }
-  .pubs .venue { grid-column: 3 / -1; grid-row: auto; margin-top: 4px; }
+  .row > .body { grid-column: 3 / -1; }
   .cols.four { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 900px) {
   .blk { grid-template-columns: 1fr; padding: 36px 0; }
   .blk > :is(h1, h2) { font-size: 1.875rem; margin-bottom: 18px; }
   .cols { grid-template-columns: 1fr; gap: 20px; }
-  .rows > .row, .pubs .entry { grid-template-columns: 1fr; row-gap: 4px; }
-  .row > :is(.when, .body), .pubs :is(.when, .hc, .sub, .venue) { grid-column: 1; grid-row: auto; }
+  .rows > .row { grid-template-columns: 1fr; row-gap: 4px; }
+  .row > :is(.when, .body) { grid-column: 1; grid-row: auto; }
 }
 
 /* Used by the blog/projects pages. */
