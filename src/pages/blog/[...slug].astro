@@ -1,5 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
+import Sidebar from '../../components/Sidebar.astro';
 import { getCollection, render } from 'astro:content';
 
 export async function getStaticPaths() {
@@ -8,17 +9,102 @@ export async function getStaticPaths() {
 }
 
 const { post } = Astro.props;
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
+// The post's top-level headings become the sidebar's section index.
+const sections = headings.filter((h) => h.depth === 2).map((h) => ({ id: h.slug, label: h.text }));
 const fmt = (d: Date) => d.toISOString().slice(0, 10);
 ---
 <Base title={post.data.title} description={post.data.description}>
-  <article>
+  <Sidebar slot="aside" sections={sections} />
+  <article id="post" class="full">
     <h1 class="page-title">{post.data.title}</h1>
-    <p class="meta">{fmt(post.data.date)} · {post.data.tags.join(', ')}</p>
+    <div class="meta">
+      <span>{fmt(post.data.date)} · {post.data.tags.join(', ')}</span>
+      <button id="width-toggle" aria-pressed="true" title="Toggle full width">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="out" d="M3 12h7M3 12l3-3M3 12l3 3M21 12h-7M21 12l-3-3M21 12l-3 3" /><path class="in" d="M3 12h7M10 12l-3-3M10 12l-3 3M21 12h-7M14 12l3-3M14 12l3 3" /></svg>
+        <span class="out">Full width</span><span class="in">Reading width</span>
+      </button>
+    </div>
     <div class="prose"><Content /></div>
   </article>
+  {/* Apply the saved width before the post paints, so it doesn't jump. */}
+  <script is:inline>
+    if (localStorage.getItem('post-width') === 'reading') {
+      document.getElementById('post').classList.remove('full');
+      document.getElementById('width-toggle').setAttribute('aria-pressed', 'false');
+    }
+  </script>
 </Base>
 
+<script>
+  // Full width (the default) or the reading width, remembered across posts.
+  const post = document.getElementById('post')!;
+  const btn = document.getElementById('width-toggle')!;
+  btn.addEventListener('click', () => {
+    const full = post.classList.toggle('full');
+    btn.setAttribute('aria-pressed', String(full));
+    localStorage.setItem('post-width', full ? 'full' : 'reading');
+  });
+
+  // A copy button on each code block. The Clipboard API needs HTTPS (or localhost); elsewhere,
+  // fall back to copying from a hidden textarea.
+  const copy = async (text: string) => {
+    if (navigator.clipboard && isSecureContext) return navigator.clipboard.writeText(text);
+    const ta = Object.assign(document.createElement('textarea'), { value: text });
+    ta.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  };
+  const svg = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const icons = {
+    copy: svg('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>'),
+    done: svg('<path d="m5 12 4.5 4.5L19 7"/>'),
+  };
+  for (const pre of document.querySelectorAll<HTMLPreElement>('.prose pre')) {
+    const wrap = document.createElement('div');
+    wrap.className = 'code';
+    pre.replaceWith(wrap);
+    // An icon button: a copy icon, then a tick for a moment after copying.
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'copy', title: 'Copy', innerHTML: icons.copy });
+    b.setAttribute('aria-label', 'Copy code');
+    b.addEventListener('click', async () => {
+      try { await copy(pre.innerText); b.innerHTML = icons.done; b.classList.add('done'); b.setAttribute('aria-label', 'Copied'); } catch {}
+      setTimeout(() => { b.innerHTML = icons.copy; b.classList.remove('done'); b.setAttribute('aria-label', 'Copy code'); }, 1500);
+    });
+    wrap.append(pre, b);
+  }
+</script>
+
 <style>
-  .meta { color: var(--text-muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; margin: -20px 0 28px; }
+  .meta {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 70ch;
+    color: var(--text-muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; margin: -20px 0 28px;
+  }
+  /* Full width: the text uses the whole content column. */
+  .full :is(.meta, .prose) { max-width: none; }
+  #width-toggle {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; cursor: pointer;
+    background: none; border: 1px solid var(--border); border-radius: 8px; color: var(--text-muted); font: inherit; font-size: var(--fs-xs);
+  }
+  #width-toggle:hover { color: var(--accent); border-color: var(--accent); }
+  #width-toggle svg { width: 14px; height: 14px; }
+  /* Show the icon and label for the width you'd switch to. */
+  #width-toggle .in, .full #width-toggle .out { display: none; }
+  .full #width-toggle .in { display: inline; }
+  /* Copy button: top-right of each code block, shown on hover or focus (always on touch screens). */
+  .prose :global(.code) { position: relative; }
+  .prose :global(.copy) {
+    position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px;
+    cursor: pointer; opacity: 0; transition: opacity 0.15s;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 6px; color: var(--text-muted);
+  }
+  .prose :global(.copy svg) { width: 15px; height: 15px; }
+  .prose :global(.copy.done) { color: var(--accent); opacity: 1; }
+  .prose :global(.code:hover .copy), .prose :global(.copy:focus-visible) { opacity: 1; }
+  .prose :global(.copy:hover) { color: var(--accent); border-color: var(--accent); }
+  @media (hover: none) { .prose :global(.copy) { opacity: 1; } }
+  /* Phones are already full width. */
+  @media (max-width: 900px) { #width-toggle { display: none; } }
 </style>
