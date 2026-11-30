@@ -4,7 +4,9 @@ import Sidebar from '../components/Sidebar.astro';
 import type { Publication } from '../lib/publications';
 import { site } from '../config';
 import pubs from '../data/publications.json';
-const items = pubs as Publication[];
+import { abstracts } from '../data/abstract-overrides';
+// A manual abstract replaces the fetched one where the fetched one is missing or short.
+const items = (pubs as Publication[]).map((p) => (p.doi && abstracts[p.doi] ? { ...p, abstract: abstracts[p.doi] } : p));
 // Papers grouped by year, newest first (publications.json is already in that order).
 const years = [...new Set(items.map((p) => p.year))].map((year) => ({ year, papers: items.filter((p) => p.year === year) }));
 // Underline the owner's name in author lists.
