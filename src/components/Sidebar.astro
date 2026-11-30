@@ -28,12 +28,15 @@ const links = [
     <Name class="name">{home ? site.name : <a href="/">{site.name}</a>}</Name>
     <p class="role">{site.role}</p>
   </div>
-  <nav class="icons" aria-label="Elsewhere">
-    <a href={`mailto:${site.email}`} aria-label="Email" title="Email">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m2 7 10 6 10-6" /></svg>
-    </a>
-    {links.map((l) => <a href={l.href} aria-label={l.label} title={l.label}><Icon name={l.icon} /></a>)}
-  </nav>
+  <div class="elsewhere">
+    <nav class="icons" aria-label="Elsewhere">
+      <a href={`mailto:${site.email}`} aria-label="Email" title="Email">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m2 7 10 6 10-6" /></svg>
+      </a>
+      {links.map((l) => <a href={l.href} aria-label={l.label} title={l.label}><Icon name={l.icon} /></a>)}
+    </nav>
+    <ThemeToggle />
+  </div>
   {sections.length > 0 && (
     <nav class="toc" aria-label="Sections">
       {sections.map((s) => <a href={`#${s.id}`} data-id={s.id}>{s.label}</a>)}
@@ -43,7 +46,6 @@ const links = [
     <nav class="site" id="site-nav" aria-label="Site">
       {items.map((i) => <a href={i.href} aria-current={pathname.startsWith(i.href) && i.href !== '/' ? 'page' : undefined}>{i.label}</a>)}
     </nav>
-    <ThemeToggle />
     <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="site-nav">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path class="bars" d="M4 7h16M4 12h16M4 17h16" /><path class="cross" d="M6 6l12 12M18 6 6 18" /></svg>
     </button>
@@ -77,11 +79,14 @@ const links = [
   const links = new Map([...document.querySelectorAll<HTMLAnchorElement>('.toc a')].map((a) => [a.dataset.id!, a]));
   const targets = [...links.keys()].map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
   let last: string | undefined;
+  // A clicked link stays marked until the user scrolls by hand: near the end of the page its section
+  // may not reach the line, and the end-of-page rule would mark the last section instead.
+  let clicked: string | undefined;
   const mark = () => {
     const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
     const line = 120 + (sidebar?.classList.contains('home') && phone.matches ? toc!.offsetHeight : 0);
     const passed = targets.filter((el) => el.getBoundingClientRect().top <= line);
-    const current = (atEnd ? targets.at(-1) : passed.at(-1) ?? targets[0])?.id;
+    const current = clicked ?? (atEnd ? targets.at(-1) : passed.at(-1) ?? targets[0])?.id;
     if (current === last) return;
     last = current;
     for (const [id, a] of links) a.toggleAttribute('aria-current', id === current);
@@ -91,6 +96,8 @@ const links = [
       toc.scrollTo({ left: a.offsetLeft - toc.offsetLeft - (toc.clientWidth - a.offsetWidth) / 2, behavior: "smooth" });
     }
   };
+  for (const [id, a] of links) a.addEventListener('click', () => { clicked = id; mark(); });
+  for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(type, () => { clicked = undefined; }, { passive: true });
   if (targets.length) {
     let queued = false;
     addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; mark(); }); } }, { passive: true });
@@ -108,6 +115,8 @@ const links = [
   img { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 1px solid var(--border); }
   .name { color: var(--text-strong); font-family: var(--font-display); font-size: var(--fs-name); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
   .role { color: var(--text-muted); font-size: var(--fs-sm); margin-top: 4px; }
+  /* Social icons with the theme toggle at the end of the row. */
+  .elsewhere { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
   .icons { display: flex; gap: 16px; }
   .icons a { display: inline-flex; }
   .icons svg { width: 20px; height: 20px; }
@@ -117,8 +126,10 @@ const links = [
   .toc a:hover, .toc a[aria-current] { color: var(--text-strong); }
   .toc a[aria-current] { font-weight: 500; }
   .toc a[aria-current]::before { width: 26px; background: var(--accent); }
-  .bottom { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-  .site { display: flex; gap: 18px; font-size: var(--fs-label); font-weight: 500; }
+  /* 32px tall, like the footer row, so the two line up at the end of the page. */
+  .bottom { margin-top: auto; min-height: 32px; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+  .site { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: var(--fs-label); font-weight: 500; }
+
   .site a[aria-current] { color: var(--accent); }
   .menu {
     display: none; place-items: center; width: 32px; height: 32px; cursor: pointer;
@@ -157,7 +168,8 @@ const links = [
     .home .toc a::before { display: none; }
     .home .toc a[aria-current] { color: var(--accent); }
     .bottom { display: contents; }
-    .bottom :global(#theme-toggle) { grid-column: 3; grid-row: 1; align-self: start; }
+    .elsewhere { display: contents; }
+    .elsewhere :global(#theme-toggle) { grid-column: 3; grid-row: 1; align-self: start; }
     .menu { display: inline-grid; grid-column: 4; grid-row: 1; align-self: start; }
     .site { display: none; grid-column: 1 / -1; grid-row: 3; flex-direction: column; gap: 0; font-size: var(--fs-base); }
     .open .site { display: flex; }
