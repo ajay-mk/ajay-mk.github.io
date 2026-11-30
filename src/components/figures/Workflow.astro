@@ -1,0 +1,75 @@
+---
+// SeQuant paper: the workflow as a loop. Many-body perturbation theory (MBPT) goes through Wick's theorem to
+// canonical tensor networks, those are optimized into an evaluation tree, and the tree is
+// evaluated to numbers. The term is drawn as a Goldstone diagram for <kl||cd> t_ik^ac t_jl^bd:
+// the dashed line is g, the bold bars are the two T2 amplitudes, particles point up and holes
+// down. Each T2 meets g through one particle and one hole line, and the T2s meet only through g.
+// A fermion line from (x1,y1) to (x2,y2), straight or bowed by `bow`, with a chevron at its
+// midpoint; up = true points it toward (x2,y2).
+const fl = (x1: number, y1: number, x2: number, y2: number, up: boolean, bow = 0) => {
+  const len = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / len, ny = (x2 - x1) / len;
+  const mx = (x1 + x2) / 2 + (nx * bow) / 2, my = (y1 + y2) / 2 + (ny * bow) / 2;
+  const s = up ? 1 : -1, ux = (s * (x2 - x1)) / len, uy = (s * (y2 - y1)) / len;
+  const bx = mx - 7 * ux, by = my - 7 * uy;
+  return `M${x1} ${y1} Q ${(x1 + x2) / 2 + nx * bow} ${(y1 + y2) / 2 + ny * bow}, ${x2} ${y2} M${(bx - 5.5 * uy).toFixed(1)} ${(by + 5.5 * ux).toFixed(1)} L${mx.toFixed(1)} ${my.toFixed(1)} L${(bx + 5.5 * uy).toFixed(1)} ${(by - 5.5 * ux).toFixed(1)}`;
+};
+// Local coordinates, scaled into place: g's vertices at (±22, 60), T2 bars at y = 110.
+const vy = 60, by = 110, top = 22;
+const goldstone = [-1, 1].flatMap((d) => [
+  fl(d * 22, by, d * 22, vy, true, 22),    // particle into g
+  fl(d * 22, vy, d * 22, by, true, 22),    // hole back to T2, pointing down
+  fl(d * 54, by, d * 68, top, true),       // external particle
+  fl(d * 54, by, d * 40, top, false),      // external hole
+]);
+// Binary evaluation tree: root, two products, four leaves.
+const tr = { x: 170, y: 92 };
+const tree = [
+  { x: tr.x, y: tr.y, k: 0 }, { x: tr.x - 16, y: tr.y + 16, k: 1 }, { x: tr.x + 16, y: tr.y + 16, k: 1 },
+  { x: tr.x - 24, y: tr.y + 32, k: 2 }, { x: tr.x - 8, y: tr.y + 32, k: 2 }, { x: tr.x + 8, y: tr.y + 32, k: 2 }, { x: tr.x + 24, y: tr.y + 32, k: 2 },
+];
+const edges = [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [2, 6]];
+const vals = [0.9, 0.35, 0.6, 0.15, 0.75, 0.3, 0.5, 0.2, 0.1, 0.65, 0.25, 0.8];
+const cells = vals.map((v, k) => ({ x: 26 + (k % 4) * 12, y: 92 + Math.floor(k / 4) * 12, v, k }));
+---
+<svg viewBox="0 0 220 140" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true">
+  <text class="eq s" style="--d:0s" x="50" y="35">MBPT</text>
+
+  <path class="fl s" style="--d:0.3s" d="M80 30 L128 30" stroke-dasharray="3 3" />
+  <text class="lbl s" style="--d:0.3s" x="104" y="24">Wick's theorem</text>
+  <g class="s dg" style="--d:0.45s" transform="translate(170 0) scale(0.5)">
+    {goldstone.map((d) => <path d={d} />)}
+    <line class="vint" x1="-22" y1={vy} x2="22" y2={vy} stroke-dasharray="6 5" />
+    <line class="t2" x1="-54" y1={by} x2="-22" y2={by} />
+    <line class="t2" x1="22" y1={by} x2="54" y2={by} />
+  </g>
+
+  <path class="fl s" style="--d:0.75s" d="M170 60 L170 82" stroke-dasharray="3 3" />
+  <text class="lbl s" style="--d:0.75s; text-anchor:start" x="176" y="74">optimize</text>
+  <g class="s" style="--d:0.9s">
+    {edges.map(([a, b]) => <line x1={tree[a].x} y1={tree[a].y} x2={tree[b].x} y2={tree[b].y} stroke-width="0.9" />)}
+    {tree.map((n) => <circle cx={n.x} cy={n.y} r={n.k === 2 ? 2.5 : 3.5} class={n.k === 2 ? 'leaf' : 'nn'} />)}
+  </g>
+
+  <path class="fl s" style="--d:1.2s" d="M138 108 L84 108" stroke-dasharray="3 3" />
+  <text class="lbl s" style="--d:1.2s" x="111" y="102">evaluate</text>
+  {cells.map((c) => (
+    <rect class="cl" style={`--d:${1.4 + c.k * 0.06}s; --v:${c.v}`} x={c.x} y={c.y} width="11" height="11" rx="1.5" stroke-width="0.6" />
+  ))}
+</svg>
+
+<style>
+  .eq { font: 600 13px var(--font-display); fill: var(--text-strong); stroke: none; letter-spacing: 0.02em; text-anchor: middle; }
+  .lbl { font: 500 7.5px var(--font-sans); fill: currentColor; stroke: none; letter-spacing: 0.04em; text-anchor: middle; }
+  .nn { fill: var(--bg); }
+  .leaf { fill: var(--accent); stroke: none; }
+  .dg path { stroke: var(--text-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .vint { stroke: var(--accent); stroke-width: 1.3; vector-effect: non-scaling-stroke; }
+  .t2 { stroke: var(--accent); stroke-width: 2.6; vector-effect: non-scaling-stroke; }
+  .cl { fill: var(--accent); fill-opacity: var(--v); stroke: var(--border); }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.play) .s { animation: wf-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) var(--d) backwards; }
+    :global(.play) .cl { animation: wf-fill 0.4s ease-out var(--d) backwards; }
+  }
+  @keyframes wf-in { from { opacity: 0; } }
+  @keyframes wf-fill { from { fill-opacity: 0; } }
+</style>

@@ -1,0 +1,61 @@
+---
+// Graphene adsorption paper, left to right: a molecule over a graphene sheet; the SAPT0
+// interaction energy split into its components; the PAHAP potential fitted to SAPT0 points,
+// with the stable geometry at its minimum. Bar heights and the curve are illustrative.
+// Hexagons are flattened (y scaled) to read as a sheet seen from the side.
+const s = 7, fy = 0.5;
+const hex = (cx: number, cy: number, r: number, f: number) =>
+  Array.from({ length: 6 }, (_, k) => {
+    const a = (Math.PI / 3) * k + Math.PI / 6;
+    return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a) * f).toFixed(1)}`;
+  }).join(' ');
+const w = s * Math.sqrt(3);
+const sheet = [];
+for (let r = -2; r <= 2; r++)
+  for (let c = -2; c <= 1; c++) sheet.push(hex(36 + c * w + (r % 2 ? w / 2 : 0), 104 + r * 1.5 * s * fy, s, fy));
+const mol = [hex(36 - w / 2, 56, s, fy), hex(36 + w / 2, 56, s, fy)];
+
+// SAPT0 components: electrostatics, exchange, induction, dispersion (signs as in pi-stacking).
+const zero = 78;
+const bars = [{ l: 'elst', v: -14 }, { l: 'exch', v: 26 }, { l: 'ind', v: -5 }, { l: 'disp', v: -30 }];
+
+// PAHAP: a Morse-like well over height z, with SAPT0 reference points on it.
+const E = (z: number) => (1 - Math.exp(-4 * (z - 0.25))) ** 2 - 1;
+const X = (z: number) => 160 + z * 54, Y = (z: number) => zero - Math.min(E(z), 1.3) * 30;
+const pts = [];
+for (let z = 0.04; z <= 1; z += 0.02) pts.push(`${X(z).toFixed(1)},${Y(z).toFixed(1)}`);
+const refs = [0.12, 0.2, 0.3, 0.45, 0.65, 0.9];
+---
+<svg viewBox="0 0 220 140" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <g class="s" style="--d:0s">{sheet.map((p) => <polygon points={p} stroke-width="0.6" />)}</g>
+  <line class="s" style="--d:0.2s" x1="36" y1="61" x2="36" y2="94" stroke-dasharray="2 3" />
+  <g class="s mol" style="--d:0.3s">{mol.map((p) => <polygon points={p} stroke="var(--accent)" stroke-width="1.3" />)}</g>
+
+  <text class="ttl s" style="--d:0.5s" x="114" y="26">SAPT0</text>
+  <line class="s" style="--d:0.5s" x1="84" y1={zero} x2="144" y2={zero} stroke-width="0.7" />
+  {bars.map((b, k) => (
+    <g class="s" style={`--d:${0.6 + k * 0.1}s`}>
+      <rect x={88 + k * 15} y={Math.min(zero, zero - b.v)} width="8" height={Math.abs(b.v)} rx="1"
+        fill={b.v < 0 ? 'var(--accent)' : 'currentColor'} fill-opacity={b.v < 0 ? 0.85 : 0.3} stroke="none" />
+      <text class="lbl" x={92 + k * 15} y={zero + 42}>{b.l}</text>
+    </g>
+  ))}
+
+  <text class="ttl s" style="--d:1s" x="187" y="26">PAHAP</text>
+  <path class="s" style="--d:1s" d={`M158 ${zero + 40} L158 36 M158 ${zero} L216 ${zero}`} stroke-width="0.7" />
+  <text class="ax s" style="--d:1s" x="214" y={zero + 12} text-anchor="end">z</text>
+  <path class="s" style="--d:1.1s" d={`M${pts.join(' L')}`} stroke="var(--accent)" stroke-width="1.3" />
+  {refs.map((z, k) => <circle class="s" style={`--d:${1.2 + k * 0.05}s`} cx={X(z)} cy={Y(z)} r="1.8" fill="var(--bg)" stroke="currentColor" stroke-width="0.8" />)}
+</svg>
+
+<style>
+  .ttl { font: 500 7.5px var(--font-sans); fill: var(--text-strong); stroke: none; letter-spacing: 0.06em; text-anchor: middle; }
+  .lbl { font: 500 6px var(--font-sans); fill: currentColor; stroke: none; text-anchor: middle; }
+  .ax { font: italic 9px var(--font-math); fill: currentColor; stroke: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.play) .s { animation: ad-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) var(--d) backwards; }
+    :global(.play) .mol { animation-name: ad-drop; }
+  }
+  @keyframes ad-in { from { opacity: 0; } }
+  @keyframes ad-drop { from { opacity: 0; transform: translateY(-10px); } }
+</style>

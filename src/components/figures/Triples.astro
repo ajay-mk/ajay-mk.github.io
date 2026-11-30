@@ -1,0 +1,35 @@
+---
+// 3CC paper: mean absolute errors in complete-basis-set atomization energies against
+// the HEAT reference, from the paper's abstract (kJ/mol).
+const rows = [
+  { m: '3CC', v: 0.52, accent: true },
+  { m: 'CCSD(T)', v: 1.07 },
+  { m: 'CCSDT', v: 2.0 },
+];
+const x0 = 62, scale = 64; // px per kJ/mol
+---
+<svg viewBox="0 0 220 140" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+  {rows.map((r, k) => (
+    <g class="s" style={`--d:${k * 0.2}s`}>
+      <text class="m" x={x0 - 8} y={36 + k * 30}>{r.m}</text>
+      <rect class="bar" x={x0} y={26 + k * 30} width={r.v * scale} height="14" rx="2"
+        fill={r.accent ? 'var(--accent)' : 'currentColor'} fill-opacity={r.accent ? 1 : 0.25} stroke="none" />
+      <text class="v" x={x0 + r.v * scale + 5} y={36 + k * 30}>{r.v.toFixed(2)}</text>
+    </g>
+  ))}
+  <line x1={x0} y1="20" x2={x0} y2="112" stroke-width="0.7" />
+  <text class="lbl" x="110" y="128">MAE vs HEAT, kJ/mol</text>
+</svg>
+
+<style>
+  .m { font: 500 9px var(--font-sans); fill: var(--text-strong); stroke: none; text-anchor: end; }
+  .v { font: 500 8.5px var(--font-sans); fill: currentColor; stroke: none; font-variant-numeric: tabular-nums; }
+  .lbl { font: 500 7.5px var(--font-sans); fill: currentColor; stroke: none; letter-spacing: 0.04em; text-anchor: middle; }
+  .bar { transform-box: fill-box; transform-origin: left; }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.play) .s { animation: tr-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) var(--d) backwards; }
+    :global(.play) .bar { animation: tr-grow 0.6s cubic-bezier(0.16, 1, 0.3, 1) var(--d) backwards; }
+  }
+  @keyframes tr-in { from { opacity: 0; } }
+  @keyframes tr-grow { from { transform: scaleX(0); } }
+</style>
